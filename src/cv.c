@@ -59,7 +59,6 @@ static uint8_t address_match = 0;
 static uint16_t write_cv;
 static uint8_t write_value;
 
-
 static void cv_handle_write(uint16_t cv, uint8_t value, uint8_t nr_match)
 {
 	if (address_match && write_cv == cv && write_value == value) {
@@ -94,7 +93,6 @@ static void cv_handle_writebit(uint16_t cv, uint8_t data,  uint8_t nr_match)
 		}
 	}
 }
-
 
 #if defined(CONFIG_DCC_MULTIFUNCTION)
 
@@ -145,7 +143,7 @@ void dcc_handle_multifunction_cv_write(uint8_t address_h, uint8_t address_l, uin
 #endif
 
 
-#if defined(CONFIG_DCC_ACCESSORY)
+#if defined(CONFIG_DCC_ACCESSORY_BASIC) || defined(CONFIG_ACCESSORY_EXT)
 
 bool cv_address_accessory_extended_match(uint16_t output_address)
 {

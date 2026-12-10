@@ -54,7 +54,7 @@
 	
 	button			2	PD0
 	led R			
-	led Y An		3	PD1
+	led Y An		3	PD1	Pull up for on!
 
 */
 
@@ -76,18 +76,21 @@ static uint16_t * const config_decoder_address = 0;
 
 uint16_t decoder_address;
 static bool learning = false;
+static uint16_t learning_t = 0;
+
+#define LEARNING_BACKOFF 200
 
 #define PAIR_NR 4
 
 enum {
-	PAIR_IDLE = 0,
-	PAIR_OUT0 = 1,
-	PAIR_OUT1 = 2,
-	PAIR_PULSE0 = 4,
-	PAIR_ON0 = 5,
-	PAIR_PULSE1 = 8,
-	PAIR_ON1 = 10,
-	PAIR_PULSE = 12,
+	PAIR_IDLE = 0,		// 0 0 0 0 : Nothing
+	PAIR_OUT0 = 1,		// 0 0 0 1 : Output 0 high
+	PAIR_OUT1 = 2,		// 0 0 1 0 : Output 1 high
+	PAIR_PULSE0 = 4,	// 0 1 0 0 : Minimum pulse on 0
+	PAIR_ON0 = 5,		// 0 1 0 1 : Mask for either pulse or just on 0
+	PAIR_PULSE1 = 8,	// 1 0 0 0 : Minimum pulse on 1
+	PAIR_ON1 = 10,		// 1 0 0 1 : Mask for either pulse or just on 1
+	PAIR_PULSE = 12,	// 1 1 0 0 : Mask for any pulse
 };
 
 struct pair {
@@ -131,8 +134,10 @@ void dcc_handle_accessory_basic(uint16_t add, uint8_t pair, uint8_t output, bool
 			}
 			if (output == 0) {
 				state |= PAIR_OUT0;
+				state &= ~PAIR_PULSE1; // only one active at any time
 			} else {
 				state |= PAIR_OUT1;
+				state &= ~PAIR_PULSE0; // only one active at any time
 			}
 		} else {
 			if (output == 0) {
@@ -149,13 +154,17 @@ void dcc_handle_accessory_basic(uint16_t add, uint8_t pair, uint8_t output, bool
 
 static void led_status(void)
 {
+	bool led;
 	if (learning) {
-		// Turn LED on
-		LED_PORT |= (1 << LED_BIT);
+		led = tick_ms() & 256; // blink at ~2Hz
 	} else {
-		// Turn LED off
-		LED_PORT &= ~(1 << LED_BIT);
+		led = OUT_PORT != 0xff; // on if port active
 	}
+
+	if (led)
+		LED_PORT |= (1 << LED_BIT);
+	else
+		LED_PORT &= ~(1 << LED_BIT);
 }
 
 
@@ -180,7 +189,27 @@ static void learning_init(void)
 
 static void learning_status(void)
 {
-	learning |= !(LEARNING_PIN & (1 << LEARNING_BIT));
+	static bool learning_prev = false;
+	
+	if (learning_t) {
+		learning_t--;
+		return; // Ignore pin during backoff
+	}
+
+	bool learning_new = !(LEARNING_PIN & (1 << LEARNING_BIT));
+
+	// backoff period will start after press
+	// Multiple presses during backoff will be seen as bounces
+	if (learning_new != learning_prev) {
+		learning_t = LEARNING_BACKOFF;
+
+		learning_prev = learning_new;
+	
+		if (learning_new) {
+			// pressed
+			learning = !learning;
+		}
+	}
 }
 
 static void out_init(void)
@@ -210,8 +239,8 @@ int main(void)
 		dcc_decoder_handle();
 		led_status();
 
-		uint8_t out0 = 128;
-		uint8_t out1 = 64;
+		uint8_t out0 = 2;
+		uint8_t out1 = 1;
 		int i;
 		for (i = 0; i < PAIR_NR; i++) {
 			uint8_t state = pairs[i].state;
@@ -233,8 +262,8 @@ int main(void)
 			}
 
 			pairs[i].state = state;
-			out0 >>= 2;
-			out1 >>= 2;
+			out0 <<= 2;
+			out1 <<= 2;
 		}
 	}
 	

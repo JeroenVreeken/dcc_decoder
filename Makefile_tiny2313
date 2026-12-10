@@ -11,7 +11,7 @@ SIZE=$(TARGET)-size
 
 CFLAGS+= -Wall -Werror -Os
 CFLAGS+= -mmcu=$(MCU) -DF_CPU=8000000UL 
-CFLAGS+= -DCONFIG_DCC_ACCESSORY
+CFLAGS+= -DCONFIG_DCC_ACCESSORY_BASIC
 
 # Set internal clock to 8MHz
 AVRDUDE_FLAGS+= -U lfuse:w:0xE4:m -U hfuse:w:0xDD:m -U efuse:w:0xFE:m 
@@ -35,7 +35,12 @@ clean:
 
 
 program_mdd: build_tiny2313/accessory_mdd.hex
-	sudo avrdude -c usbasp -p m2313a $(AVRDUDE_FLAGS) -U flash:w:build_tiny2313/accessory_mdd.hex
+	sudo avrdude -c usbasp -p t2313 $(AVRDUDE_FLAGS) -U flash:w:build_tiny2313/accessory_mdd.hex
+
+dump_mdd:
+	touch build_tiny2313/accessory_mdd.hex
+	touch build_tiny2313/accessory_mdd.eep
+	sudo avrdude -c usbasp -p t2313 -U flash:r:build_tiny2313/accessory_mdd.hex:i -U eeprom:r:build_tiny2313/accessory_mdd.eep:i
 
 
 

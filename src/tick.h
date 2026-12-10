@@ -115,12 +115,15 @@ static inline tick_t tick(void)
 #elif defined (__AVR_ATtiny2313A__)
 
 
-typedef uint8_t tick_t;
+typedef uint16_t tick_t;
 
 
 #define TICK_PRESCALER 64
 
+#define T1_PRESCALER_1		(                       |(1 << CS10))
+#define T1_PRESCALER_8		(            (1 << CS11)            )
 #define T1_PRESCALER_64		(            (1 << CS11)|(1 << CS10))
+#define T1_PRESCALER_256	((1 << CS12)                        )
 
 static inline void tick_init(void)
 {
@@ -130,8 +133,12 @@ static inline void tick_init(void)
 
 	TCCR1A = 0;// normal mode, no output pins.
 	
-#if (TICK_PRESCALER==64)
+#if (TICK_PRESCALER==8)
+	TCCR1B = T1_PRESCALER_8;
+#elif (TICK_PRESCALER==64)
 	TCCR1B = T1_PRESCALER_64;
+#elif (TICK_PRESCALER==128)
+	TCCR1B = T1_PRESCALER_128;
 #else
 #error no prescaler
 #endif
@@ -141,7 +148,13 @@ static inline void tick_init(void)
 
 static inline tick_t tick(void)
 {
-	return TCNT1;
+	tick_t r;
+	
+	ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+		r = TCNT1;
+	}
+	
+	return r;
 }
 
 

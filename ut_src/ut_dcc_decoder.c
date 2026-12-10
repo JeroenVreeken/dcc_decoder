@@ -39,8 +39,6 @@ int tick_us = 1;
 
 #define ISR(name) void (name)(void)
 
-// We pick the nano for this UT
-#define __AVR_ATmega328P__
 
 /************************************/
 #include "dcc_decoder.c"
@@ -53,7 +51,7 @@ struct test_step {
 	enum dcc_decoder_state state_out;
 	uint16_t tick;
 
-	uint8_t packet[DCC_PACKET_MAX];
+	uint8_t packet[DCC_PACKET_MAX * 2];
 	int8_t len;
 	bool received_in;
 	bool received_out;
@@ -82,13 +80,23 @@ struct test tests[] = {
 		}
 	
 	},
+	{ "Not a preamble 8us min", 1, 8, (struct test_step[1]){
+			{ DCC_DECODER_STATE_PREAMBLE_WAIT, 	DCC_DECODER_STATE_PREAMBLE_WAIT, 4 }
+		}
+	
+	},
 	{ "Not a preamble max", 1, 1, (struct test_step[1]){
-			{ DCC_DECODER_STATE_PREAMBLE_WAIT, 	DCC_DECODER_STATE_PREAMBLE_WAIT, 65 }
+			{ DCC_DECODER_STATE_PREAMBLE_WAIT, 	DCC_DECODER_STATE_PREAMBLE_WAIT, 70 }
 		}
 	
 	},
 	{ "Not a preamble 4us max", 1, 4, (struct test_step[1]){
-			{ DCC_DECODER_STATE_PREAMBLE_WAIT, 	DCC_DECODER_STATE_PREAMBLE_WAIT, 17 }
+			{ DCC_DECODER_STATE_PREAMBLE_WAIT, 	DCC_DECODER_STATE_PREAMBLE_WAIT, 18 }
+		}
+	
+	},
+	{ "Not a preamble 8us max", 1, 8, (struct test_step[1]){
+			{ DCC_DECODER_STATE_PREAMBLE_WAIT, 	DCC_DECODER_STATE_PREAMBLE_WAIT, 10 }
 		}
 	
 	},
@@ -165,6 +173,30 @@ struct test tests[] = {
 			{ DCC_DECODER_STATE_PREAMBLE_8H,	DCC_DECODER_STATE_PREAMBLE_9, 	14 },
 			{ DCC_DECODER_STATE_PREAMBLE_9,		DCC_DECODER_STATE_PREAMBLE_9H, 	14 },
 			{ DCC_DECODER_STATE_PREAMBLE_9H,	DCC_DECODER_STATE_PREAMBLE_END,	14 },
+		}
+	
+	},
+	{ "Preamble 8us", 20, 8, (struct test_step[20]){
+			{ DCC_DECODER_STATE_PREAMBLE_WAIT, 	DCC_DECODER_STATE_PREAMBLE_0H, 	6 },
+			{ DCC_DECODER_STATE_PREAMBLE_0H,	DCC_DECODER_STATE_PREAMBLE_1, 	6 },
+			{ DCC_DECODER_STATE_PREAMBLE_1,		DCC_DECODER_STATE_PREAMBLE_1H, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_1H,	DCC_DECODER_STATE_PREAMBLE_2, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_2,		DCC_DECODER_STATE_PREAMBLE_2H, 	8 },
+			{ DCC_DECODER_STATE_PREAMBLE_2H,	DCC_DECODER_STATE_PREAMBLE_3, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_3,		DCC_DECODER_STATE_PREAMBLE_3H, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_3H,	DCC_DECODER_STATE_PREAMBLE_4, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_4,		DCC_DECODER_STATE_PREAMBLE_4H, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_4H,	DCC_DECODER_STATE_PREAMBLE_5, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_5,		DCC_DECODER_STATE_PREAMBLE_5H, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_5H,	DCC_DECODER_STATE_PREAMBLE_6, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_6,		DCC_DECODER_STATE_PREAMBLE_6H, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_6H,	DCC_DECODER_STATE_PREAMBLE_7, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_7,		DCC_DECODER_STATE_PREAMBLE_7H, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_7H,	DCC_DECODER_STATE_PREAMBLE_8, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_8,		DCC_DECODER_STATE_PREAMBLE_8H, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_8H,	DCC_DECODER_STATE_PREAMBLE_9, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_9,		DCC_DECODER_STATE_PREAMBLE_9H, 	7 },
+			{ DCC_DECODER_STATE_PREAMBLE_9H,	DCC_DECODER_STATE_PREAMBLE_END,	7 },
 		}
 	
 	},
@@ -699,9 +731,10 @@ struct test tests[] = {
 
 struct test_handle {
 	char *name;
-	uint8_t packet[DCC_PACKET_MAX];
+	uint8_t packet[DCC_PACKET_MAX * 2];
 	int8_t len;
 	bool received;
+	uint8_t off;
 
 	uint8_t address_h;
 	uint8_t address_l;
@@ -752,6 +785,14 @@ struct test_handle test_handles[] = {
 		.accessory_basic_output = 0,
 		.accessory_basic_value = 0,
 	},
+	{ "basic acc min, offset 6",  { 0, 0, 0, 0, 0, 0, 0x81, 0xf0, 0x71 }, 3, true,
+		.off = 6,
+		.accessory_basic_called = true,
+		.accessory_basic_add = 1,
+		.accessory_basic_pair = 0,
+		.accessory_basic_output = 0,
+		.accessory_basic_value = 0,
+	},
 	{ "basic acc bcast 0", { 0xbf, 0x88, 0x37 }, 3, true,
 		.accessory_basic_called = true,
 		.accessory_basic_add = 511,
@@ -783,24 +824,29 @@ struct test_handle test_handles[] = {
 	{ "basic acc cv",  { 0x81, 0xf0, 0xec, 0x00, 0x00, 0x9d }, 6, true,
 		.accessory_basic_called = false,
 	},
-	{ "extended acc 1 aspect 0",  { 0x81, 0x71, 0x00, 0xf0 }, 4, true,
+	{ "extended acc 1 aspect 0",  { 0x80, 0x03, 0x00, 0x83 }, 4, true,
 		.accessory_extended_called = true,
 		.accessory_extended_add = 1,
 		.accessory_extended_aspect = 0,
 	},
-	{ "extended acc 11 aspect 1",  { 0x83, 0x75, 0x01, 0xf7 }, 4, true,
+	{ "extended acc 11 aspect 1",  { 0x80, 0x27, 0x01, 0xa6 }, 4, true,
 		.accessory_extended_called = true,
 		.accessory_extended_add = 11,
 		.accessory_extended_aspect = 1,
 	},
-	{ "extended acc 15 aspect 16",  { 0x84, 0x75, 0x10, 0xe1 }, 4, true,
+	{ "extended acc 15 aspect 16",  { 0x80, 0x37, 0x10, 0xa7 }, 4, true,
 		.accessory_extended_called = true,
 		.accessory_extended_add = 15,
 		.accessory_extended_aspect = 16,
 	},
- 	{ "extended acc 2044 aspect 255",  { 0xbf, 0x07, 0xff, 0x47 }, 4, true,
+ 	{ "extended acc 2044 aspect 255",  { 0xbf, 0x71, 0xff, 0x31 }, 4, true,
 		.accessory_extended_called = true,
 		.accessory_extended_add = 2044,
+		.accessory_extended_aspect = 255,
+	},
+ 	{ "extended acc 2047 aspect 255",  { 0xbf, 0x77, 0xff, 0x37 }, 4, true,
+		.accessory_extended_called = true,
+		.accessory_extended_add = 2047,
 		.accessory_extended_aspect = 255,
 	},
 	
@@ -980,21 +1026,21 @@ struct test_handle test_handles[] = {
 		.value = 0xa5,
 	},
 
-	{ "extended acc 15 cv write cv1 0x5a",  { 0x84, 0x75, 0xec, 0x00, 0xa5, 0xb8 }, 6, true,
+	{ "extended acc 15 cv write cv1 0x5a",  { 0x80, 0x37, 0xec, 0x00, 0xa5, 0xfe }, 6, true,
 		.accessory_extended_cv_write_called = true,
 		.accessory_extended_add = 15,
 		.cv = 1,
 		.value = 0xa5,
 	},
 
-	{ "extended acc 2048 cv writebit cv1024 0x5a",  { 0x80, 0x77, 0xeb, 0xff, 0xf1, 0x12 }, 6, true,
+	{ "extended acc 2048 cv writebit cv1024 0x5a",  { 0x80, 0x01, 0xeb, 0xff, 0xf1, 0x64 }, 6, true,
 		.accessory_extended_cv_writebit_called = true,
 		.accessory_extended_add = 2048,
 		.cv = 1024,
 		.bit = 1,
 		.value = 0
 	},
-	{ "extended acc 2047 cv writebit cv1 1",  { 0x80, 0x75, 0xe8, 0x00, 0xf1, 0xec }, 6, true,
+	{ "extended acc 2047 cv writebit cv1 1",  { 0xbf, 0x77, 0xe8, 0x00, 0xf1, 0xd1 }, 6, true,
 		.accessory_extended_cv_writebit_called = true,
 		.accessory_extended_add = 2047,
 		.cv = 1,
@@ -1145,12 +1191,13 @@ int main(int argc, char **argv)
 		printf("Test: %s: (TICK_US=%d) ", tests[i].name, TICK_US);
 		
 		dcc_packet_len = 0;
-		dcc_packet_received = 0;
+		dcc_packet_received_len = 0;
+		dcc_packet_off = 0;
 		
 		int step;
 		for (step = 0; step < tests[i].nr; step++) {
 			dcc_decoder_state = tests[i].steps[step].state_in;
-			dcc_packet_received = tests[i].steps[step].received_in;
+			dcc_packet_received_len = tests[i].steps[step].received_in;
 			
 			ticks += tests[i].steps[step].tick;
 
@@ -1174,15 +1221,25 @@ int main(int argc, char **argv)
 					r_test++;
 					printf("Step %d: len expected %d, got %d\n", step, tests[i].steps[step].len, dcc_packet_len);
 				}
-				if (tests[i].steps[step].received_out != dcc_packet_received) {
+				if (tests[i].steps[step].received_out && tests[i].steps[step].len != dcc_packet_len) {
 					r_test++;
-					printf("Step %d: received expected %d, got %d\n", step, tests[i].steps[step].received_out, dcc_packet_received);
+					printf("Step %d: received_len expected %d, got %d\n", step, tests[i].steps[step].len, dcc_packet_len);
+				}
+				if (tests[i].steps[step].received_out != (dcc_packet_received_len != 0)) {
+					r_test++;
+					printf("Step %d: received expected %d, got %d\n", step, tests[i].steps[step].received_out, dcc_packet_received_len);
 				}
 				int j;
 				for (j = 0; j < tests[i].steps[step].len; j++) {
 					if (tests[i].steps[step].packet[j] != dcc_packet[j]) {
 						r_test++;
-						printf("Step %d: pos %d expected 0x%02x, got 0x%02x\n", step, j, tests[i].steps[step].packet[j], dcc_packet[j]);
+						printf("Step %d: pos %d expected 0x%02x, got 0x%02x (off=%d)", 
+						    step, j, tests[i].steps[step].packet[j], dcc_packet[j], dcc_packet_off);
+						int k;
+						for (k = 0; k < DCC_PACKET_MAX * 2; k++) {
+							printf(" 0x%02x", dcc_packet[k]);
+						}
+						printf("\n");
 					}
 				}
 			}
@@ -1200,9 +1257,9 @@ int main(int argc, char **argv)
 		int r_test = 0;
 		printf("Test: %s: ", test_handles[i].name);
 
-		memcpy((void*)dcc_packet, test_handles[i].packet, DCC_PACKET_MAX);
-		dcc_packet_len = test_handles[i].len;
-		dcc_packet_received = test_handles[i].received;
+		memcpy((void*)dcc_packet, test_handles[i].packet, DCC_PACKET_MAX * 2);
+		dcc_packet_off = (test_handles[i].off + DCC_PACKET_MAX) % (DCC_PACKET_MAX * 2);
+		dcc_packet_received_len = test_handles[i].len;
 		
 		dcc_handle_reset_called = false;
 		dcc_handle_accessory_basic_called = false;
@@ -1225,7 +1282,7 @@ int main(int argc, char **argv)
 		    Check
 		 *****************/
 		
-		if (dcc_packet_received) {
+		if (dcc_packet_received_len) {
 			r_test++;
 			printf("received state not reset as expected\n");
 		}
@@ -1454,6 +1511,59 @@ int main(int argc, char **argv)
 			printf("FAIL\n");
 		}
 		r += r_test;
+	}
+
+	printf("half 0: [90us - 10000], half 1 [52us - 64us]\n");
+	for (tick_us = 1; tick_us <= 8; tick_us ++) {
+		if (tick_us == 3)
+			continue;
+		if (tick_us == 5)
+			continue;
+		if (tick_us == 6)
+			continue;
+		if (tick_us == 7)
+			continue;
+		int half_0_min = DCC_HBIT_0_MIN_TICKS * tick_us;
+		int half_0_max = DCC_HBIT_0_MAX_TICKS * tick_us;
+		int half_1_min = DCC_HBIT_1_MIN_TICKS * tick_us;
+		int half_1_max = DCC_HBIT_1_MAX_TICKS * tick_us;
+		
+		printf("tick_us = %d: half 0: [%dus - %dus], half_1 [%dus - %dus]\n",
+		    tick_us, half_0_min, half_0_max, half_1_min, half_1_max);
+
+		if (half_0_min > 90 - tick_us) {
+			printf("half_0 to big for 90us\n");
+			r++;
+		}
+		if (half_1_min > 52 - tick_us) {
+			printf("half_1 to big for 52us\n");
+			r++;
+		}
+		if (half_0_min < 90 - tick_us * 2) {
+			printf("half_0 to small for 90us\n");
+			r++;
+		}
+		if (half_1_min < 52 - tick_us * 2) {
+			printf("half_1 to small for 52us\n");
+			r++;
+		}
+
+		if (half_0_max >= 10000 + tick_us) {
+			printf("half_0 to big for 1000us\n");
+			r++;
+		}
+		if (half_1_max > 64 + tick_us) {
+			printf("half_1 to big for 64us\n");
+			r++;
+		}
+		if (half_0_max < 1000) {
+			printf("half_0 to small for 1000us\n");
+			r++;
+		}
+		if (half_1_max < 64) {
+			printf("half_1 to small for 64us\n");
+			r++;
+		}
 	}
 
 	if (r) {

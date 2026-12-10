@@ -8,18 +8,23 @@ BUILD_DIR=build_ut/
 SIZE=true
 
 CFLAGS+= -g -O0 -Werror -Wall -DUNITTEST
-CFLAGS+= -DCONFIG_DCC_ACCESSORY
+CFLAGS+= -DCONFIG_DCC_ACCESSORY_BASIC
+CFLAGS+= -DCONFIG_DCC_ACCESSORY_EXT
 CFLAGS+= -DCONFIG_DCC_MULTIFUNCTION
 CFLAGS+= -DCONFIG_DCC_SERVICE_MODE
 
 
 BINS+= ut_dcc_decoder
+ut_dcc_decoder_CFLAGS += -D__AVR_ATmega328P__
+
 BINS+= ut_cv
 BINS+= ut_tick_nano
 BINS+= ut_tick_tiny
+BINS+= ut_tick_tiny2313
 
 BUILD_BINS=$(addprefix $(BUILD_DIR), $(BINS))
 BUILD_OUTPUT=$(addsuffix .output, $(BUILD_BINS))
+
 
 all: $(BUILD_OUTPUT)
 
