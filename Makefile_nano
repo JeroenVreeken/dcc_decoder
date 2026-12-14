@@ -32,14 +32,14 @@ build_nano/accessory_servo: $(addprefix $(BUILD_DIR), $(accessory_servo_OBJS))
 build_nano/accessory_servo.hex: build_nano/accessory_servo
 
 
-accessory_signal_2led_OBJS= accessory_signal_2led.o accessory_signal_cv.o dcc_decoder.o stub.o tick.o cv.o
+accessory_signal_2led_OBJS= accessory_signal_2led.o accessory_signal_cv_2led.o dcc_decoder.o stub.o tick.o cv.o
 build_nano/accessory_signal_2led: $(addprefix $(BUILD_DIR), $(accessory_signal_2led_OBJS))
 accessory_signal_2led_CFLAGS=-DCONFIG_2LED
 
 build_nano/accessory_signal_2led.hex: build_nano/accessory_signal_2led
 
 
-accessory_signal_3led_OBJS= accessory_signal_3led.o accessory_signal_cv.o dcc_decoder.o stub.o tick.o cv.o
+accessory_signal_3led_OBJS= accessory_signal_3led.o accessory_signal_cv_3led.o dcc_decoder.o stub.o tick.o cv.o
 build_nano/accessory_signal_3led: $(addprefix $(BUILD_DIR), $(accessory_signal_3led_OBJS))
 accessory_signal_3led_CFLAGS=-DCONFIG_3LED
 
@@ -58,7 +58,7 @@ program_signal_2led: build_nano/accessory_signal_2led.hex build_nano/accessory_s
 	sudo avrdude -c usbasp -p m328p -U flash:w:build_nano/accessory_signal_2led.hex -Ueeprom:w:build_nano/accessory_signal_2led.eep
 
 program_signal_3led: build_nano/accessory_signal_3led.hex build_nano/accessory_signal_3led.eep
-	sudo avrdude -c usbasp -p m328p -U flash:w:build_nano/accessory_signal_3led.hex -Ueeprom:w:build_nano/accessory_signal_3led.eep
+	sudo avrdude -c usbasp -p m328pb -U flash:w:build_nano/accessory_signal_3led.hex -Ueeprom:w:build_nano/accessory_signal_3led.eep
 
 
 

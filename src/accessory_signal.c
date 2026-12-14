@@ -38,8 +38,8 @@
 #define LEARNING_PIN	PINB
 
 
-// PB0 signal led			R6	G4
-// PB1 signal led			G6	Y4
+// PB0 signal led			R6	G3
+// PB1 signal led			G6	Y3
 // PB2
 // PB3 			(mosi)
 // PB4 learning button	(miso)
@@ -48,19 +48,19 @@
 // PC0 signal led			R1	R1
 // PC1 signal led			G1	G1
 // PC2 signal led			R2	Y1
-// PC3 signal led			G2	R2
-// PC4 signal led			R3	G2
-// PC5 signal led			G3	Y2
+// PC3 signal led			G2	R4
+// PC4 signal led			R3	G4
+// PC5 signal led			G3	Y4
 // PC6 reset
 
 // PD0 			rxd
 // PD1			txd
 // PD2 dcc input
 // PD3
-// PD4 signal led			R4	R3
-// PD5 signal led			G4	G3
-// PD6 signal led			R5	Y3
-// PD7 signal led			G5	R4
+// PD4 signal led			R4	R2
+// PD5 signal led			G4	G2
+// PD6 signal led			R5	Y2
+// PD7 signal led			G5	R3
 
 struct signal_led {
 	volatile uint8_t *port_r;
@@ -89,9 +89,9 @@ static const struct signal_led signal_leds[] = {
 #if defined CONFIG_3LED
 static const struct signal_led signal_leds[] = {
 	{ .bit_r = 1 << PC0, .bit_g = 1 << PC1, .bit_y = 1 << PC2, .port_r = &PORTC, .port_g = &PORTC, .port_y = &PORTC, .ddr_r = &DDRC, .ddr_g = &DDRC, .ddr_y = &DDRC },
-	{ .bit_r = 1 << PC3, .bit_g = 1 << PC4, .bit_y = 1 << PC5, .port_r = &PORTC, .port_g = &PORTC, .port_y = &PORTC, .ddr_r = &DDRC, .ddr_g = &DDRC, .ddr_y = &DDRC },
 	{ .bit_r = 1 << PD4, .bit_g = 1 << PD5, .bit_y = 1 << PD6, .port_r = &PORTD, .port_g = &PORTD, .port_y = &PORTD, .ddr_r = &DDRD, .ddr_g = &DDRD, .ddr_y = &DDRD },
 	{ .bit_r = 1 << PD7, .bit_g = 1 << PB0, .bit_y = 1 << PB1, .port_r = &PORTD, .port_g = &PORTB, .port_y = &PORTB, .ddr_r = &DDRD, .ddr_g = &DDRB, .ddr_y = &DDRB },
+	{ .bit_r = 1 << PC3, .bit_g = 1 << PC4, .bit_y = 1 << PC5, .port_r = &PORTC, .port_g = &PORTC, .port_y = &PORTC, .ddr_r = &DDRC, .ddr_g = &DDRC, .ddr_y = &DDRC },
 };
 #endif
 
@@ -148,6 +148,9 @@ static enum led_state aspect2state(uint8_t aspect)
 
 uint16_t decoder_address;
 static bool learning = false;
+static uint16_t learning_t = 0;
+
+#define LEARNING_BACKOFF 200
 
 uint8_t state_aspect[NR_SIGNALS] = {0};
 
@@ -240,19 +243,19 @@ static void led_signal(void)
 #if defined CONFIG_3LED
 		// Negative logic for 3 led variant
 		if (leds[i] & 1) {
-			*signal_leds[i].port_r &= ~signal_leds[i].bit_r;
-		} else {
 			*signal_leds[i].port_r |= signal_leds[i].bit_r;
+		} else {
+			*signal_leds[i].port_r &= ~signal_leds[i].bit_r;
 		}
 		if (leds[i] & 2) {
-			*signal_leds[i].port_g &= ~signal_leds[i].bit_g;
-		} else {
 			*signal_leds[i].port_g |= signal_leds[i].bit_g;
+		} else {
+			*signal_leds[i].port_g &= ~signal_leds[i].bit_g;
 		}
 		if (leds[i] & 4) {
-			*signal_leds[i].port_y &= ~signal_leds[i].bit_y;
-		} else {
 			*signal_leds[i].port_y |= signal_leds[i].bit_y;
+		} else {
+			*signal_leds[i].port_y &= ~signal_leds[i].bit_y;
 		}
 #endif
 	}
@@ -260,13 +263,18 @@ static void led_signal(void)
 
 static void led_status(void)
 {
+	bool led;
+	
 	if (learning) {
-		// Turn LED on
-		LED_PORT |= (1 << LED_BIT);
+		led = tick_ms() & 256; // blink at ~2-4Hz
 	} else {
-		// Turn LED off
-		LED_PORT &= ~(1 << LED_BIT);
+		led = false; // Turn LED off
 	}
+
+	if (led)
+		LED_PORT |= (1 << LED_BIT);
+	else
+		LED_PORT &= ~(1 << LED_BIT);
 }
 
 
@@ -301,7 +309,27 @@ static void learning_init(void)
 
 static void learning_status(void)
 {
-	learning |= !(LEARNING_PIN & (1 << LEARNING_BIT));
+	static bool learning_prev = false;
+	
+	if (learning_t) {
+		learning_t--;
+		return; // Ignore pin during backoff
+	}
+
+	bool learning_new = !(LEARNING_PIN & (1 << LEARNING_BIT));
+
+	// backoff period will start after press
+	// Multiple presses during backoff will be seen as bounces
+	if (learning_new != learning_prev) {
+		learning_t = LEARNING_BACKOFF;
+
+		learning_prev = learning_new;
+	
+		if (learning_new) {
+			// pressed
+			learning = !learning;
+		}
+	}
 }
 
 

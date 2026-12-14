@@ -305,11 +305,13 @@ void dcc_decoder_handle(void)
 #endif // CONFIG_DCC_ACCESSORY_BASIC
 #if defined(CONFIG_DCC_ACCESSORY_EXT)
 					// 0        1
-					// 10AAAAAA 0AAA0AA1	
+					// 10AAAAAA 0aaa0AA1	
+					//   7       10  1
+					//        2    8  0
 					if ((dcc_packet_handle[1] & DCC_ACCESSORY_EXTENDED_MASK) == DCC_ACCESSORY_EXTENDED_ASPECT) {
 						uint16_t add = (address & DCC_ACCESSROY_EXT_ADDH_MASK) << DCC_ACCESSROY_EXT_ADDH_SHIFT;
 						add |= (dcc_packet_handle[1] & DCC_ACCESSROY_EXT_ADDL1_MASK) >> DCC_ACCESSROY_EXT_ADDL1_SHIFT;
-						add |= (dcc_packet_handle[1] & DCC_ACCESSROY_EXT_ADDL2_MASK) >> DCC_ACCESSROY_EXT_ADDL2_SHIFT;
+						add |= (~dcc_packet_handle[1] & DCC_ACCESSROY_EXT_ADDL2_MASK) << DCC_ACCESSROY_EXT_ADDL2_SHIFT;
 						if (add == 0)
 							add = 2048;
 						if (len == 4) {
