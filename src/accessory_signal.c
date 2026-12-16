@@ -142,6 +142,9 @@ static enum led_state aspect2state(uint8_t aspect)
 			return LED_YELLOW_WHITE_BLINK;
 		case DCC_ASPECT_DARK:
 			return LED_OFF;
+		
+		case DCC_ASPECT_OUT_OF_SERVICE:
+			return LED_RED_BLINK;
 	}
 }
 
@@ -152,7 +155,7 @@ static uint16_t learning_t = 0;
 
 #define LEARNING_BACKOFF 200
 
-uint8_t state_aspect[NR_SIGNALS] = {0};
+uint8_t state_aspect[NR_SIGNALS] = {[0 ... NR_SIGNALS-1] = DCC_ASPECT_OUT_OF_SERVICE };
 
 
 void dcc_handle_reset(uint8_t address_h, uint8_t address_l)
@@ -218,14 +221,16 @@ static void led_signal(void)
 #if defined CONFIG_2LED
 		uint8_t pwm1 = cv_read_byte(CV_MANUFACTURER + i * 2 + 0);
 		uint8_t pwm2 = cv_read_byte(CV_MANUFACTURER + i * 2 + 1);
-		uint8_t pwm3 = 255;
+		if (state & 4)
+			state |= 3;
+		state &= (pwm <= pwm1 ? 1 : 0) | (pwm <= pwm2 ? 2 : 0);
 #endif
 #if defined CONFIG_3LED
 		uint8_t pwm1 = cv_read_byte(CV_MANUFACTURER + i * 3 + 0);
 		uint8_t pwm2 = cv_read_byte(CV_MANUFACTURER + i * 3 + 1);
 		uint8_t pwm3 = cv_read_byte(CV_MANUFACTURER + i * 3 + 2);
-#endif
 		state &= (pwm <= pwm1 ? 1 : 0) | (pwm <= pwm2 ? 2 : 0) | (pwm <= pwm3 ? 4 : 0);
+#endif
 		leds[i] = state;
 
 #if defined CONFIG_2LED

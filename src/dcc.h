@@ -107,5 +107,7 @@
 #define DCC_ASPECT_SHUNTING		65
 #define DCC_ASPECT_DARK			66
 
+// Not derived from Roco Z21:
+#define DCC_ASPECT_OUT_OF_SERVICE	255
 
 #endif // _INCLUDE_DCC_H_
